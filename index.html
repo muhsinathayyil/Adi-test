@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Opus Proposal Timer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .wrap {
+      text-align: center;
+      max-width: 560px;
+      width: 100%;
+      padding: 2.5rem 2rem;
+      border: 1px solid #E5E5E5;
+      border-radius: 16px;
+      background: #FFFFFF;
+    }
+
+    .top-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #888;
+      margin-bottom: 1.5rem;
+    }
+
+    .units {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .num {
+      font-size: 56px;
+      font-weight: 600;
+      line-height: 1;
+      color: #111;
+      background: #F5F5F5;
+      border-radius: 10px;
+      width: 88px;
+      padding: 14px 0;
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .lbl {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #aaa;
+    }
+
+    .sep {
+      font-size: 48px;
+      font-weight: 300;
+      color: #ccc;
+      line-height: 1;
+      padding-top: 14px;
+    }
+
+    .bar-wrap {
+      height: 4px;
+      background: #eee;
+      border-radius: 2px;
+      max-width: 360px;
+      margin: 0 auto 1.5rem;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: #111;
+      transition: width 1s linear;
+      width: 0%;
+    }
+
+    .footer {
+      font-size: 13px;
+      color: #777;
+      line-height: 1.6;
+    }
+
+    .footer strong {
+      color: #111;
+      font-weight: 600;
+    }
+
+    .expired {
+      font-size: 20px;
+      font-weight: 600;
+      color: #C0392B;
+      padding: 1rem 0;
+    }
+
+    .error {
+      font-size: 16px;
+      font-weight: 600;
+      color: #C0392B;
+      padding: 1rem 0;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 480px) {
+      .num {
+        font-size: 38px;
+        width: 64px;
+        padding: 10px 0;
+      }
+
+      .sep {
+        font-size: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-label">This proposal expires in</div>
+
+    <div class="units" id="units">
+      <div class="unit">
+        <div class="num" id="days">--</div>
+        <div class="lbl">days</div>
+      </div>
+      <div class="sep">:</div>
+      <div class="unit">
+        <div class="num" id="hours">--</div>
+        <div class="lbl">hours</div>
+      </div>
+      <div class="sep">:</div>
+      <div class="unit">
+        <div class="num" id="mins">--</div>
+        <div class="lbl">minutes</div>
+      </div>
+      <div class="sep">:</div>
+      <div class="unit">
+        <div class="num" id="secs">--</div>
+        <div class="lbl">seconds</div>
+      </div>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-fill" id="fill"></div>
+    </div>
+
+    <div class="footer">
+      Pricing and availability guaranteed until <strong id="expiry-display">—</strong>.<br />
+      Sign now to lock in your rate and reserve your bootcamp slot.
+    </div>
+  </div>
+
+  <script>
+    const DAYS_VALID = 14;
+
+    function pad(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function showError(message) {
+      document.getElementById("units").innerHTML = '<div class="error">' + message + "</div>";
+      document.getElementById("fill").style.width = "0%";
+      document.getElementById("expiry-display").textContent = "Invalid date";
+    }
+
+    function getProposalDateFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const proposalDateParam = params.get("proposalDate");
+
+      if (!proposalDateParam) {
+        return null;
+      }
+
+      const parsed = new Date(proposalDateParam);
+
+      if (Number.isNaN(parsed.getTime())) {
+        return null;
+      }
+
+      return parsed;
+    }
+
+    const sentDate = getProposalDateFromUrl();
+
+    if (!sentDate) {
+      showError("Missing or invalid proposal date.");
+    } else {
+      const expiry = new Date(sentDate);
+      expiry.setDate(expiry.getDate() + DAYS_VALID);
+      expiry.setHours(23, 59, 59, 999);
+
+      const totalMs = expiry.getTime() - sentDate.getTime();
+
+      document.getElementById("expiry-display").textContent = expiry.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+
+      function tick() {
+        const now = Date.now();
+        const diff = expiry.getTime() - now;
+
+        if (diff <= 0) {
+          document.getElementById("units").innerHTML = '<div class="expired">This proposal has expired.</div>';
+          document.getElementById("fill").style.width = "100%";
+          return;
+        }
+
+        const days = Math.floor(diff / 86400000);
+        const hours = Math.floor((diff % 86400000) / 3600000);
+        const mins = Math.floor((diff % 3600000) / 60000);
+        const secs = Math.floor((diff % 60000) / 1000);
+
+        document.getElementById("days").textContent = pad(days);
+        document.getElementById("hours").textContent = pad(hours);
+        document.getElementById("mins").textContent = pad(mins);
+        document.getElementById("secs").textContent = pad(secs);
+
+        const elapsed = totalMs - diff;
+        const percent = Math.min(100, Math.max(0, (elapsed / totalMs) * 100));
+        document.getElementById("fill").style.width = percent.toFixed(2) + "%";
+      }
+
+      tick();
+      setInterval(tick, 1000);
+    }
+  </script>
+</body>
+</html>
